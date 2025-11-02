@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>InfeksiWatch — Prototype</title>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root{
+      --bg: linear-gradient(135deg,#0f172a 0%,#0ea5a4 100%);
+      --card: rgba(255,255,255,0.06);
+      --glass: rgba(255,255,255,0.06);
+      --accent: #06b6d4;
+      --muted: rgba(255,255,255,0.7);
+      --glass-border: rgba(255,255,255,0.08);
+      --success: #10b981;
+      --danger: #ef4444;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:var(--bg);color:white}
+    .app{max-width:1200px;margin:30px auto;padding:24px}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+    header h1{font-size:20px;letter-spacing:0.6px}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,#7c3aed,#06b6d4);display:flex;align-items:center;justify-content:center;font-weight:700}
+    nav{display:flex;gap:8px}
+    button.btn{background:var(--glass);border:1px solid var(--glass-border);padding:8px 12px;border-radius:10px;color:var(--muted);cursor:pointer}
+    button.btn:hover{transform:translateY(-2px)}
+    main{display:grid;grid-template-columns:1fr 360px;gap:18px}
+    .card{background:var(--card);border-radius:12px;padding:16px;border:1px solid var(--glass-border)}
+    .full{grid-column:1/-1}
+    table{width:100%;border-collapse:collapse;color:var(--muted)}
+    th,td{padding:8px;text-align:left;border-bottom:1px dashed rgba(255,255,255,0.03)}
+    .status-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
+    .green{background:var(--success)}
+    .red{background:var(--danger)}
+    .small{font-size:13px;color:var(--muted)}
+    .form-row{display:flex;gap:8px;align-items:center}
+    input,select,textarea{background:transparent;border:1px solid var(--glass-border);padding:8px;border-radius:8px;color:white;width:100%}
+    .nav-links{display:flex;gap:6px}
+    .nav-links button{background:transparent;border:none;color:var(--muted);padding:8px;border-radius:8px;cursor:pointer}
+    .nav-links button.active{background:linear-gradient(90deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));color:white}
+    .hidden{display:none}
+    .upload-preview img{max-width:100%;border-radius:8px}
+    .badge{display:inline-block;padding:4px 8px;border-radius:999px;font-size:12px;background:rgba(255,255,255,0.03)}
+    footer{margin-top:18px;text-align:center;color:rgba(255,255,255,0.45);font-size:13px}
+    /* Login */
+    .login-wrap{max-width:420px;margin:40px auto;padding:28px;border-radius:14px;background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));border:1px solid var(--glass-border)}
+    .center{text-align:center}
+    /* responsive */
+    @media(max-width:900px){main{grid-template-columns:1fr;}}
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <!-- LOGIN SCREEN -->
+    <div id="screen-login" class="card login-wrap">
+      <div class="center">
+        <div class="logo">IW</div>
+        <h2>InfeksiWatch</h2>
+        <p class="small">Sistem prototype pemantauan risiko infeksi. (Demo lokal)</p>
+      </div>
+      <form id="loginForm" style="margin-top:12px">
+        <label class="small">Username</label>
+        <input id="username" placeholder="masukkan username" required />
+        <label class="small" style="margin-top:8px">Password</label>
+        <input id="password" type="password" placeholder="password" required />
+        <div style="display:flex;gap:8px;margin-top:12px;justify-content:space-between;align-items:center">
+          <button class="btn" type="submit">Masuk</button>
+          <div class="small">user: demo / pass: demo</div>
+        </div>
+      </form>
+    </div>
+
+    <!-- MAIN APP -->
+    <div id="screen-app" class="hidden">
+      <header>
+        <div class="brand">
+          <div class="logo">IW</div>
+          <div>
+            <h1>InfeksiWatch</h1>
+            <div class="small">Monitoring risiko infeksi — Dashboard</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center">
+          <nav class="nav-links">
+            <button data-view="dashboard" class="active">Dashboard</button>
+            <button data-view="input">Input Invasive</button>
+            <button data-view="upload">Upload Foto</button>
+            <button data-view="checklist">Checklist Aseptik</button>
+            <button data-view="reports">Laporan</button>
+          </nav>
+          <div style="display:flex;gap:8px;align-items:center">
+            <div class="badge" id="currentUser">demo</div>
+            <button class="btn" id="btnLogout">Logout</button>
+          </div>
+        </div>
+      </header>
+
+      <main>
+        <!-- LEFT COLUMN -->
+        <section>
+          <!-- Dashboard -->
+          <div id="view-dashboard" class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+              <h3>Ringkasan Pasien & Alat</h3>
+              <div class="small">Terakhir: <span id="lastSync">-</span></div>
+            </div>
+
+            <div style="display:flex;gap:12px;margin-bottom:12px">
+              <div style="flex:1" class="card">
+                <h4>Daftar Pasien</h4>
+                <table id="patientTable">
+                  <thead><tr><th>Nama</th><th>Ruang</th><th>Status</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <div style="width:260px" class="card">
+                <h4>Alarm Aktif</h4>
+                <div id="alarmsList" class="small">Tidak ada alarm.</div>
+                <h4 style="margin-top:12px">Status Alat</h4>
+                <div id="deviceStatus" class="small">-</div>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:12px;align-items:center">
+              <div style="flex:1" class="card">
+                <h4>Grafik Risiko Infeksi</h4>
+                <canvas id="riskChart" height="120"></canvas>
+              </div>
+              <div style="width:260px" class="card">
+                <h4>Quick Actions</h4>
+                <button class="btn" id="btnAddSample">Tambah sample pasien</button>
+                <button class="btn" id="btnTriggerReminder">Tes Reminder</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Input invasive -->
+          <div id="view-input" class="card hidden" style="margin-top:12px">
+            <h3>Input Tindakan Invasive</h3>
+            <form id="invasiveForm">
+              <div class="form-row"><input id="i_tanggal" type="date" required /></div>
+              <div class="form-row" style="margin-top:8px"><select id="i_jenis"><option>Kateter Vena Sentral</option><option>Kateter Urine</option><option>Torakostomi</option><option>NG Tube</option></select></div>
+              <div class="form-row" style="margin-top:8px"><input id="i_lokasi" placeholder="lokasi/ruang" /></div>
+              <div style="margin-top:8px;display:flex;gap:8px"><button class="btn" type="submit">Simpan</button><div class="small">Data disimpan di local browser (demo)</div></div>
+            </form>
+
+            <h4 style="margin-top:12px">Daftar tindakan</h4>
+            <table id="invasiveTable"><thead><tr><th>Tanggal</th><th>Jenis</th><th>Lokasi</th></tr></thead><tbody></tbody></table>
+          </div>
+
+          <!-- Upload foto -->
+          <div id="view-upload" class="card hidden" style="margin-top:12px">
+            <h3>Upload Foto Luka</h3>
+            <input type="file" id="fileUpload" accept="image/*" />
+            <div class="upload-preview" id="preview"></div>
+            <div class="small" style="margin-top:8px">File tidak dikirim ke server (demo). Gunakan upload server nyata pada implementasi.</div>
+          </div>
+
+          <!-- Checklist -->
+          <div id="view-checklist" class="card hidden" style="margin-top:12px">
+            <h3>Checklist Aseptik Petugas</h3>
+            <form id="checklistForm">
+              <label><input type="checkbox" name="hand"/> Cuci tangan</label><br>
+              <label><input type="checkbox" name="tools"/> Sterilisasi alat</label><br>
+              <label><input type="checkbox" name="area"/> Bersihkan area</label><br>
+              <div style="margin-top:8px"><button class="btn" type="submit">Simpan</button></div>
+            </form>
+            <div id="checklistHistory" class="small" style="margin-top:8px"></div>
+          </div>
+
+          <!-- Reports -->
+          <div id="view-reports" class="card hidden" style="margin-top:12px">
+            <h3>Laporan Audit Digital (Harian)</h3>
+            <div id="reportContent" class="small">Belum ada laporan.</div>
+            <div style="margin-top:8px"><button class="btn" id="btnGenerateReport">Generate Laporan Hari Ini</button></div>
+          </div>
+        </section>
+
+        <!-- RIGHT COLUMN -->
+        <aside>
+          <div class="card">
+            <h4>Reminder / Alarm</h4>
+            <form id="reminderForm">
+              <label class="small">Tanggal ganti dressing</label>
+              <input id="rem_date" type="date" />
+              <select id="rem_target" style="margin-top:8px"><option value="all">Semua pasien</option><option value="patient1">Pasien A</option></select>
+              <div style="margin-top:8px;display:flex;gap:8px"><button class="btn" type="submit">Tambah Reminder</button></div>
+            </form>
+            <div id="remList" class="small" style="margin-top:8px">Tidak ada reminder.</div>
+          </div>
+
+          <div class="card" style="margin-top:12px">
+            <h4>Risk Score Breakdown</h4>
+            <div class="small">Masukkan data untuk melihat perhitungan</div>
+            <canvas id="miniChart" height="120"></canvas>
+          </div>
+
+          <div class="card" style="margin-top:12px">
+            <h4>Quick Status</h4>
+            <div id="quickStatus" class="small">--</div>
+          </div>
+        </aside>
+
+      </main>
+
+      <footer>InfeksiWatch — prototype · Demo lokal</footer>
+    </div>
+
+    <!-- REMINDER MODAL -->
+    <div id="remModal" class="hidden" style="position:fixed;left:20px;bottom:20px;background:linear-gradient(90deg,#06b6d4,#7c3aed);padding:12px;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,0.4);color:#042f2e">
+      <div style="font-weight:700">Reminder: Ganti dressing</div>
+      <div id="remModalText" class="small">Untuk pasien A</div>
+      <div style="margin-top:6px"><button id="dismissRem" class="btn">Tutup</button></div>
+    </div>
+
+  </div>
+
+  <script>
+    // Simple client-side "auth" (demo) - don't use in production
+    const loginForm = document.getElementById('loginForm');
+    const screenLogin = document.getElementById('screen-login');
+    const screenApp = document.getElementById('screen-app');
+    const btnLogout = document.getElementById('btnLogout');
+    const currentUser = document.getElementById('currentUser');
+    const lastSync = document.getElementById('lastSync');
+
+    function showView(name){
+      document.querySelectorAll('[id^="view-"]').forEach(n=>n.classList.add('hidden'));
+      const v = document.getElementById('view-'+name);
+      if(v) v.classList.remove('hidden');
+      document.querySelectorAll('.nav-links button').forEach(b=>b.classList.remove('active'));
+      document.querySelector('.nav-links button[data-view="'+name+'"]')?.classList.add('active');
+    }
+
+    // Navigation handlers
+    document.querySelectorAll('.nav-links button').forEach(b=>{
+      b.addEventListener('click',()=> showView(b.dataset.view));
+    });
+
+    // Login
+    loginForm.addEventListener('submit',e=>{
+      e.preventDefault();
+      const u = document.getElementById('username').value.trim();
+      const p = document.getElementById('password').value;
+      if((u==='demo' && p==='demo') || u.length>2){
+        localStorage.setItem('iw_user', u);
+        currentUser.textContent = u;
+        screenLogin.classList.add('hidden');
+        screenApp.classList.remove('hidden');
+        initApp();
+      } else alert('Login gagal — gunakan demo/demo atau username lebih dari 2 karakter');
+    });
+    btnLogout.addEventListener('click',()=>{
+      localStorage.removeItem('iw_user');
+      screenLogin.classList.remove('hidden');
+      screenApp.classList.add('hidden');
+      document.getElementById('username').value='';
+      document.getElementById('password').value='';
+    });
+
+    // Init app if already logged in
+    if(localStorage.getItem('iw_user')){
+      currentUser.textContent = localStorage.getItem('iw_user');
+      screenLogin.classList.add('hidden');
+      screenApp.classList.remove('hidden');
+      initApp();
+    }
+
+    // Demo data and functions
+    const patients = [
+      {name:'Pasien A', room:'ICU', status:'stable', risk:2},
+      {name:'Pasien B', room:'Ward 3', status:'care', risk:4},
+      {name:'Pasien C', room:'IGD', status:'high', risk:7}
+    ];
+
+    function renderPatients(){
+      const tbody = document.querySelector('#patientTable tbody');
+      tbody.innerHTML='';
+      patients.forEach(p=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${p.name}</td><td>${p.room}</td><td><span class='status-dot ${p.risk>5?'red':'green'}'></span><span class='small'>${p.status}</span></td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Invasive form handling
+    const invasiveForm = document.getElementById('invasiveForm');
+    invasiveForm?.addEventListener('submit',e=>{
+      e.preventDefault();
+      const t = document.getElementById('i_tanggal').value;
+      const j = document.getElementById('i_jenis').value;
+      const l = document.getElementById('i_lokasi').value;
+      if(!t){alert('isi tanggal');return}
+      const arr = JSON.parse(localStorage.getItem('iw_invasive')||'[]');
+      arr.push({tanggal:t,jenis:j,lokasi:l});
+      localStorage.setItem('iw_invasive', JSON.stringify(arr));
+      renderInvasive();
+    });
+    function renderInvasive(){
+      const arr = JSON.parse(localStorage.getItem('iw_invasive')||'[]');
+      const tbody = document.querySelector('#invasiveTable tbody');
+      tbody.innerHTML='';
+      arr.forEach(x=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${x.tanggal}</td><td>${x.jenis}</td><td>${x.lokasi}</td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Upload preview
+    document.getElementById('fileUpload').addEventListener('change',e=>{
+      const f = e.target.files[0];
+      if(!f) return;
+      const reader = new FileReader();
+      reader.onload = function(ev){
+        document.getElementById('preview').innerHTML = `<img src='${ev.target.result}' alt='preview'/>`;
+      };
+      reader.readAsDataURL(f);
+    });
+
+    // Checklist
+    const checklistForm = document.getElementById('checklistForm');
+    checklistForm.addEventListener('submit',e=>{
+      e.preventDefault();
+      const data = {
+        time: new Date().toISOString(),
+        hand: !!checklistForm.elements['hand'].checked,
+        tools: !!checklistForm.elements['tools'].checked,
+        area: !!checklistForm.elements['area'].checked
+      };
+      const arr = JSON.parse(localStorage.getItem('iw_checklist')||'[]');
+      arr.unshift(data);
+      localStorage.setItem('iw_checklist', JSON.stringify(arr));
+      renderChecklist();
+    });
+    function renderChecklist(){
+      const arr = JSON.parse(localStorage.getItem('iw_checklist')||'[]');
+      const box = document.getElementById('checklistHistory');
+      if(arr.length===0) box.textContent='Belum ada catatan.';
+      else box.innerHTML = arr.slice(0,5).map(a=>`${new Date(a.time).toLocaleString()} — cuci tangan:${a.hand? 'ya':'tidak'}, alat:${a.tools? 'ya':'tidak'}, area:${a.area? 'ya':'tidak'}`).join('<br>');
+    }
+
+    // Reminder handling
+    const remForm = document.getElementById('reminderForm');
+    remForm.addEventListener('submit',e=>{
+      e.preventDefault();
+      const d = document.getElementById('rem_date').value;
+      const t = document.getElementById('rem_target').value;
+      if(!d){alert('pilih tanggal');return}
+      const arr = JSON.parse(localStorage.getItem('iw_reminders')||'[]');
+      arr.push({date:d,target:t});
+      localStorage.setItem('iw_reminders', JSON.stringify(arr));
+      renderReminders();
+    });
+    function renderReminders(){
+      const arr = JSON.parse(localStorage.getItem('iw_reminders')||'[]');
+      const list = document.getElementById('remList');
+      if(arr.length===0) list.textContent='Tidak ada reminder.';
+      else list.innerHTML = arr.map(r=>`• ${r.date} — ${r.target}`).join('<br>');
+    }
+
+    // Reminder popup check
+    function checkDueReminders(){
+      const arr = JSON.parse(localStorage.getItem('iw_reminders')||'[]');
+      if(arr.length===0) return;
+      const today = new Date();
+      const soon = [];
+      arr.forEach(r=>{
+        const rd = new Date(r.date+'T09:00:00');
+        const diff = (rd - today)/(1000*60*60*24);
+        if(diff<=1 && diff>=-1) soon.push(r);
+      });
+      if(soon.length>0){
+        const m = document.getElementById('remModal');
+        document.getElementById('remModalText').textContent = `Harap ganti dressing pada ${soon[0].date} (${soon[0].target})`;
+        m.classList.remove('hidden');
+      }
+    }
+    document.getElementById('dismissRem').addEventListener('click',()=>document.getElementById('remModal').classList.add('hidden'));
+
+    // Report generation
+    document.getElementById('btnGenerateReport').addEventListener('click',()=>{
+      const checklist = JSON.parse(localStorage.getItem('iw_checklist')||'[]');
+      const invasives = JSON.parse(localStorage.getItem('iw_invasive')||'[]');
+      const report = `LAPORAN HARI INI (${new Date().toLocaleDateString()})\nChecklist entries: ${checklist.length}\nTindakan invasive hari ini: ${invasives.filter(i=>i.tanggal===new Date().toISOString().slice(0,10)).length}`;
+      document.getElementById('reportContent').textContent = report;
+    });
+
+    // Charts
+    let riskChart, miniChart;
+    function renderCharts(){
+      const ctx = document.getElementById('riskChart').getContext('2d');
+      const labels = patients.map(p=>p.name);
+      const data = patients.map(p=>p.risk);
+      if(riskChart) riskChart.destroy();
+      riskChart = new Chart(ctx,{
+        type:'bar',
+        data:{labels, datasets:[{label:'Skor Risiko',data,backgroundColor: ['rgba(255,255,255,0.12)']}]},
+        options:{plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}
+      });
+
+      const ctx2 = document.getElementById('miniChart').getContext('2d');
+      const counts = [patients.filter(p=>p.risk<=3).length, patients.filter(p=>p.risk>3&&p.risk<=6).length, patients.filter(p=>p.risk>6).length];
+      if(miniChart) miniChart.destroy();
+      miniChart = new Chart(ctx2,{type:'pie',data:{labels:['Rendah','Sedang','Tinggi'],datasets:[{data:counts}]},options:{plugins:{legend:{position:'bottom'}}}});
+    }
+
+    // Quick actions
+    document.getElementById('btnAddSample').addEventListener('click',()=>{
+      patients.push({name:'Pasien X',room:'Ward',status:'stable',risk:Math.floor(Math.random()*8)+1});
+      renderPatients();renderCharts();
+    });
+    document.getElementById('btnTriggerReminder').addEventListener('click',()=>{
+      const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate()+1);
+      const d = tomorrow.toISOString().slice(0,10);
+      const arr = JSON.parse(localStorage.getItem('iw_reminders')||'[]');
+      arr.push({date:d,target:'Semua pasien'});
+      localStorage.setItem('iw_reminders', JSON.stringify(arr));
+      renderReminders();
+      checkDueReminders();
+    });
+
+    // Utility
+    function initApp(){
+      renderPatients();
+      renderInvasive();
+      renderChecklist();
+      renderReminders();
+      renderCharts();
+      lastSync.textContent = new Date().toLocaleString();
+      checkDueReminders();
+      showView('dashboard');
+    }
+
+    // small UX: switch view buttons
+    document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{
+      document.querySelectorAll('[data-view]').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active');
+    }));
+
+  </script>
+</body>
+</html>
